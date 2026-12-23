@@ -1,0 +1,64 @@
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from proofcheck import changes, checks, report
+
+
+def run_git(root, *args):
+    subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com",
+                    "-c", "commit.gpgsign=false", *args], check=True, capture_output=True)
+
+
+class ProofCheckTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        run_git(self.root, "init", "-q")
+
+    def write(self, name, text):
+        (self.root / name).write_text(text, encoding="utf-8")
+
+    def commit(self):
+        run_git(self.root, "add", "-A")
+        run_git(self.root, "commit", "-q", "-m", "x")
+
+    def results(self):
+        label, files = changes.collect(self.root)
+        return label, files, checks.run(files)
+
+    def test_clean_change_passes(self):
+        self.write("a.py", "x = 1\n")
+        self.assertEqual(self.results()[2], [])
+
+    def test_secret_is_found_but_never_printed(self):
+        value = "hunter2" + "hunter2"
+        self.write("a.py", f'password = "{value}"\n')
+        label, files, findings = self.results()
+        self.assertEqual([f.check for f in findings], ["Secrets"])
+        self.assertNotIn(value, report.html(label, files, findings))
+        self.assertNotIn(value, report.text(label, files, findings))
+
+    def test_broken_python_is_found(self):
+        self.write("a.py", "def (:\n")
+        self.assertEqual(self.results()[2][0].check, "Syntax")
+
+    def test_only_new_lines_are_checked(self):
+        self.write("a.js", "console.log(1);\n")
+        self.commit()
+        self.write("a.js", "console.log(1);\ndebugger;\n")
+        _, _, findings = self.results()
+        self.assertEqual([(f.line, f.message) for f in findings], [(2, "debugger statement")])
+
+    def test_last_commit_is_checked_when_nothing_is_pending(self):
+        self.write("a.py", "breakpoint()\n")
+        self.commit()
+        label, _, findings = self.results()
+        self.assertEqual(label, "last commit")
+        self.assertEqual(len(findings), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

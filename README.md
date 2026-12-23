@@ -1,0 +1,34 @@
+# ProofCheck
+
+A quick second look at your latest code changes, before you push them. Useful when an AI
+assistant wrote part of the code.
+
+ProofCheck reads your uncommitted changes (or the last commit if there are none) and makes a
+one-page visual report.
+
+## Run it
+
+Needs Python 3.10+ and Git. No packages to install.
+
+```sh
+python -m proofcheck path/to/your/project --open
+```
+
+Run that from the ProofCheck folder. The exit code is `1` when something serious is found.
+
+## What it checks today
+
+- Passwords and keys in new lines (the value is never copied into the report)
+- Debugger calls, `console.log` and merge conflict markers
+- Python files that no longer parse
+
+It uses simple patterns, so it can miss problems and raise false alarms. A clean report does
+not prove the code is correct.
+
+## Tests
+
+```sh
+python -m unittest discover -s tests
+```
+
+See [ROADMAP.md](ROADMAP.md) for what comes next.

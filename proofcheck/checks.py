@@ -1,0 +1,73 @@
+"""The checks. Each one takes a ChangedFile and yields Finding objects."""
+import re
+import warnings
+from dataclasses import dataclass
+
+
+@dataclass
+class Finding:
+    level: str  # "high" or "medium"
+    check: str
+    path: str
+    line: int
+    message: str
+
+
+SECRETS = [
+    ("AWS access key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("GitHub token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_\w{40,})")),
+    ("private key", re.compile(r"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----")),
+    ("hard-coded password or key", re.compile(
+        r"(?i)(?:password|passwd|secret|api_?key|token)\w*[\"']?\s*[:=]\s*"
+        r"[\"'][^\"'\s]{8,}[\"']")),
+]
+
+LEFTOVERS = [
+    ((".py",), "Python debugger call", re.compile(r"^\s*(?:breakpoint\(\)|(?:import pdb;\s*)?pdb\.set_trace\(\))")),
+    ((".js", ".jsx", ".ts", ".tsx"), "debugger statement", re.compile(r"^\s*debugger\s*;?\s*$")),
+    ((".js", ".jsx", ".ts", ".tsx"), "console.log left in", re.compile(r"^\s*console\.log\(")),
+]
+
+CONFLICT = re.compile(r"^(?:<{7}|>{7})(?: |$)")
+
+
+def secrets(file):
+    for number, text in file.added:
+        for name, pattern in SECRETS:
+            if pattern.search(text):
+                # The value itself is never repeated in the report.
+                yield Finding("high", "Secrets", file.path, number, f"Possible {name}")
+                break
+
+
+def leftovers(file):
+    for number, text in file.added:
+        if CONFLICT.match(text):
+            yield Finding("high", "Leftovers", file.path, number, "Merge conflict marker")
+        for endings, name, pattern in LEFTOVERS:
+            if file.path.endswith(endings) and pattern.search(text):
+                yield Finding("medium", "Leftovers", file.path, number, name)
+
+
+def python_syntax(file):
+    if not file.path.endswith(".py"):
+        return
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            compile(file.content.lstrip("\ufeff"), file.path, "exec")
+    except (SyntaxError, ValueError) as error:
+        yield Finding("high", "Syntax", file.path, getattr(error, "lineno", None) or 1,
+                      f"Python cannot read this file: {getattr(error, 'msg', error)}")
+
+
+CHECKS = [
+    ("Secrets", "No passwords or keys in the new lines", secrets),
+    ("Leftovers", "No debugging or merge leftovers", leftovers),
+    ("Syntax", "Changed Python files can be read", python_syntax),
+]
+
+
+def run(files):
+    findings = [f for _, _, check in CHECKS for file in files for f in check(file)]
+    return sorted(findings, key=lambda f: (f.level != "high", f.path, f.line))

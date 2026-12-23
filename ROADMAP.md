@@ -1,0 +1,46 @@
+# Roadmap
+
+Small features, one at a time. Each needs a test and a README line if users can see it.
+
+- [ ] Flag TODO and FIXME in new lines
+- [ ] Detect Slack tokens
+- [ ] Detect Google API keys
+- [ ] Warn when a .env file is added
+- [ ] Warn about large added files
+- [ ] Check changed JSON files parse
+- [ ] Check changed TOML files parse
+- [ ] Flag bare except in Python
+- [ ] Flag except blocks that only pass
+- [ ] Flag eval and exec
+- [ ] Flag shell=True in subprocess calls
+- [ ] Flag disabled TLS verification
+- [ ] Flag skipped or disabled tests
+- [ ] Warn when code changes but no test does
+- [ ] List newly added dependencies
+- [ ] Flag imports of modules that cannot be found
+- [ ] Flag unpinned new dependencies
+- [ ] Flag SQL built with string formatting
+- [ ] Flag innerHTML assignments
+- [ ] Flag hard-coded local file paths
+- [ ] Flag localhost URLs
+- [ ] Flag very long functions in Python
+- [ ] Flag unused imports in Python
+- [ ] Flag mutable default arguments
+- [ ] Ignore a line with a proofcheck: ignore comment
+- [ ] Config file to switch checks off
+- [ ] Ignore paths listed in the config
+- [ ] Option to check only staged changes
+- [ ] Option to compare against a branch
+- [ ] JSON output
+- [ ] Markdown output
+- [ ] Score out of 100 in the report
+- [ ] Dark mode for the report
+- [ ] Filter findings by level in the report
+- [ ] Show the flagged line in the report, hiding secrets
+- [ ] Copy a fix-it prompt button
+- [ ] Count of added lines per file in the report
+- [ ] Save history of past scores
+- [ ] Chart of score history
+- [ ] Git pre-push hook installer
+- [ ] GitHub Actions example
+- [ ] pip-installable package
