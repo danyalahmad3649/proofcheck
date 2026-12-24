@@ -2,7 +2,7 @@
 
 Small features, one at a time. Each needs a test and a README line if users can see it.
 
-- [ ] Flag TODO and FIXME in new lines
+- [x] Flag TODO and FIXME in new lines
 - [ ] Detect Slack tokens
 - [ ] Detect Google API keys
 - [ ] Warn when a .env file is added

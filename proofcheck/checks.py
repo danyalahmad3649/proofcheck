@@ -29,6 +29,7 @@ LEFTOVERS = [
 ]
 
 CONFLICT = re.compile(r"^(?:<{7}|>{7})(?: |$)")
+NOTE = re.compile(r"\b(?:TODO|FIXME)\b")
 
 
 def secrets(file):
@@ -44,6 +45,8 @@ def leftovers(file):
     for number, text in file.added:
         if CONFLICT.match(text):
             yield Finding("high", "Leftovers", file.path, number, "Merge conflict marker")
+        if note := NOTE.search(text):
+            yield Finding("medium", "Leftovers", file.path, number, f"{note.group()} left in")
         for endings, name, pattern in LEFTOVERS:
             if file.path.endswith(endings) and pattern.search(text):
                 yield Finding("medium", "Leftovers", file.path, number, name)

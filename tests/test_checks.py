@@ -52,6 +52,14 @@ class ProofCheckTests(unittest.TestCase):
         _, _, findings = self.results()
         self.assertEqual([(f.line, f.message) for f in findings], [(2, "debugger statement")])
 
+    def test_todo_and_fixme_are_flagged_only_in_new_lines(self):
+        self.write("a.py", "# TODO: old\n")
+        self.commit()
+        self.write("a.py", "# TODO: old\n# FIXME: new\nx = 1  # TODO\ntodos = []\n")
+        _, _, findings = self.results()
+        self.assertEqual([(f.line, f.level, f.message) for f in findings],
+                         [(2, "medium", "FIXME left in"), (3, "medium", "TODO left in")])
+
     def test_last_commit_is_checked_when_nothing_is_pending(self):
         self.write("a.py", "breakpoint()\n")
         self.commit()

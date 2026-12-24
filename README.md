@@ -20,6 +20,7 @@ Run that from the ProofCheck folder. The exit code is `1` when something serious
 
 - Passwords and keys in new lines (the value is never copied into the report)
 - Debugger calls, `console.log` and merge conflict markers
+- `TODO` and `FIXME` notes in new lines
 - Python files that no longer parse
 
 It uses simple patterns, so it can miss problems and raise false alarms. A clean report does
