@@ -41,6 +41,14 @@ class ProofCheckTests(unittest.TestCase):
         self.assertNotIn(value, report.html(label, files, findings))
         self.assertNotIn(value, report.text(label, files, findings))
 
+    def test_slack_token_is_found_but_never_printed(self):
+        value = "-".join(["xoxb", "1234567890", "abcdefghij"])
+        self.write("a.txt", f"SLACK={value}\n")
+        label, files, findings = self.results()
+        self.assertEqual([f.message for f in findings], ["Possible Slack token"])
+        self.assertNotIn(value, report.html(label, files, findings))
+        self.assertNotIn(value, report.text(label, files, findings))
+
     def test_broken_python_is_found(self):
         self.write("a.py", "def (:\n")
         self.assertEqual(self.results()[2][0].check, "Syntax")
