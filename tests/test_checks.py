@@ -49,6 +49,14 @@ class ProofCheckTests(unittest.TestCase):
         self.assertNotIn(value, report.html(label, files, findings))
         self.assertNotIn(value, report.text(label, files, findings))
 
+    def test_google_api_key_is_found_but_never_printed(self):
+        value = "AI" + "za" + "a1B2c3D4e5" * 3 + "f6G7-"
+        self.write("a.txt", f"MAPS={value}\n")
+        label, files, findings = self.results()
+        self.assertEqual([f.message for f in findings], ["Possible Google API key"])
+        self.assertNotIn(value, report.html(label, files, findings))
+        self.assertNotIn(value, report.text(label, files, findings))
+
     def test_broken_python_is_found(self):
         self.write("a.py", "def (:\n")
         self.assertEqual(self.results()[2][0].check, "Syntax")

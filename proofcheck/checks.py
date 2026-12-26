@@ -17,6 +17,7 @@ SECRETS = [
     ("AWS access key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
     ("GitHub token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_\w{40,})")),
     ("Slack token", re.compile(r"\b(?:xox[abeoprs]|xapp)-[0-9A-Za-z-]{10,}")),
+    ("Google API key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])")),
     ("private key", re.compile(r"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----")),
     ("hard-coded password or key", re.compile(
         r"(?i)(?:password|passwd|secret|api_?key|token)\w*[\"']?\s*[:=]\s*"

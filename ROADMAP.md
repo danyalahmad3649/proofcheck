@@ -4,7 +4,7 @@ Small features, one at a time. Each needs a test and a README line if users can 
 
 - [x] Flag TODO and FIXME in new lines
 - [x] Detect Slack tokens
-- [ ] Detect Google API keys
+- [x] Detect Google API keys
 - [ ] Warn when a .env file is added
 - [ ] Warn about large added files
 - [ ] Check changed JSON files parse
