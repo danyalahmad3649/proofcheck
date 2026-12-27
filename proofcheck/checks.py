@@ -55,7 +55,7 @@ def leftovers(file):
 
 
 def python_syntax(file):
-    if not file.path.endswith(".py"):
+    if not file.path.endswith(".py") or file.content is None:
         return
     try:
         with warnings.catch_warnings():
@@ -66,10 +66,24 @@ def python_syntax(file):
                       f"Python cannot read this file: {getattr(error, 'msg', error)}")
 
 
+ENV_EXAMPLES = (".example", ".sample", ".template", ".dist")
+
+
+def added_files(file):
+    if not file.new:
+        return
+    name = file.path.rsplit("/", 1)[-1].lower()
+    is_env = name == ".env" or name.startswith(".env.") or name.endswith(".env")
+    if is_env and not name.endswith(ENV_EXAMPLES):
+        yield Finding("medium", "Files", file.path, 1,
+                      "Environment file added; these often hold secrets")
+
+
 CHECKS = [
     ("Secrets", "No passwords or keys in the new lines", secrets),
     ("Leftovers", "No debugging or merge leftovers", leftovers),
     ("Syntax", "Changed Python files can be read", python_syntax),
+    ("Files", "No risky files added", added_files),
 ]
 
 

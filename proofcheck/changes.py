@@ -12,7 +12,8 @@ HUNK = re.compile(r"^@@ -\S+ \+(\d+)")
 class ChangedFile:
     path: str
     added: list  # (line number, text) for every added line
-    content: str  # the whole file after the change
+    content: str  # the whole file after the change, or None if it was not read
+    new: bool = False  # the change added this file
 
 
 def git(root, *args):
@@ -43,6 +44,12 @@ def parse_diff(diff):
     return files
 
 
+def added_names(root, *command):
+    """Return the paths that a git diff or show command reports as added."""
+    output = git(root, *command, "--no-renames", "--diff-filter=A", "--name-only", "-z")
+    return [name for name in output.split("\0") if name]
+
+
 def read_file(path):
     """Return the text of a small text file, or None."""
     if not path.is_file() or path.stat().st_size > MAX_BYTES:
@@ -70,6 +77,9 @@ def collect(folder):
     files = []
     if diff or new:
         label = "uncommitted changes"
+        fresh = set(new)
+        if has_commit:
+            fresh.update(added_names(root, "diff", "HEAD"))
         for path, added in parse_diff(diff).items():
             content = read_file(root / path)
             if content is not None:
@@ -82,8 +92,14 @@ def collect(folder):
     else:
         label = "last commit"
         diff = git(root, "show", "--no-ext-diff", "--format=", "-U0", "HEAD")
+        fresh = set(added_names(root, "show", "--format=", "HEAD"))
         for path, added in parse_diff(diff).items():
             content = git(root, "show", f"HEAD:{path}")
             if len(content) <= MAX_BYTES:
                 files.append(ChangedFile(path, added, content))
+    for file in files:
+        file.new = file.path in fresh
+    # Added files with no readable lines (binary, empty or large) still count.
+    for path in sorted(fresh - {file.path for file in files}):
+        files.append(ChangedFile(path, [], None, new=True))
     return label, files

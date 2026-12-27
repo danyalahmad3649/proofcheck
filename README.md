@@ -22,6 +22,7 @@ Run that from the ProofCheck folder. The exit code is `1` when something serious
 - Debugger calls, `console.log` and merge conflict markers
 - `TODO` and `FIXME` notes in new lines
 - Python files that no longer parse
+- Newly added `.env` files (examples such as `.env.example` are allowed)
 
 It uses simple patterns, so it can miss problems and raise false alarms. A clean report does
 not prove the code is correct.

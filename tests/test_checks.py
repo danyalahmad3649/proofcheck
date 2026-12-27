@@ -83,6 +83,26 @@ class ProofCheckTests(unittest.TestCase):
         self.assertEqual(label, "last commit")
         self.assertEqual(len(findings), 1)
 
+    def test_added_env_file_is_flagged_but_examples_are_not(self):
+        self.write("a.txt", "x\n")
+        self.commit()
+        self.write(".env", "")
+        self.write("prod.env", "A=1\n")
+        self.write(".env.example", "A=\n")
+        run_git(self.root, "add", "prod.env")
+        _, _, findings = self.results()
+        self.assertEqual([f.path for f in findings], [".env", "prod.env"])
+        self.commit()
+        label, _, findings = self.results()
+        self.assertEqual(label, "last commit")
+        self.assertEqual([f.path for f in findings], [".env", "prod.env"])
+
+    def test_edited_env_file_is_not_flagged(self):
+        self.write(".env", "A=1\n")
+        self.commit()
+        self.write(".env", "A=2\n")
+        self.assertEqual(self.results()[2], [])
+
 
 if __name__ == "__main__":
     unittest.main()
