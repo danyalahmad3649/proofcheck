@@ -113,6 +113,15 @@ class ProofCheckTests(unittest.TestCase):
         self.assertEqual(label, "last commit")
         self.assertEqual([(f.path, f.message) for f in findings], expected)
 
+    def test_broken_json_is_found(self):
+        self.write("ok.json", '\ufeff{"a": 1}\n')
+        self.write("tsconfig.json", "// comments are fine here\n{}\n")
+        self.write("bad.json", '{\n  "a": 1,\n}\n')
+        _, _, findings = self.results()
+        self.assertEqual([(f.path, f.check, f.level) for f in findings],
+                         [("bad.json", "Syntax", "high")])
+        self.assertIn("JSON cannot be read", findings[0].message)
+
 
 if __name__ == "__main__":
     unittest.main()

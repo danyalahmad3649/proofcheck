@@ -1,4 +1,5 @@
 """The checks. Each one takes a ChangedFile and yields Finding objects."""
+import json
 import re
 import warnings
 from dataclasses import dataclass
@@ -66,6 +67,30 @@ def python_syntax(file):
                       f"Python cannot read this file: {getattr(error, 'msg', error)}")
 
 
+def allows_comments(path):
+    """Some tools read .json files that hold comments, which json cannot parse."""
+    folders, _, name = f"/{path.lower()}".rpartition("/")
+    return name.startswith(("tsconfig", "jsconfig", "devcontainer")) or "/.vscode" in folders
+
+
+def json_syntax(file):
+    if not file.path.lower().endswith(".json") or file.content is None:
+        return
+    if allows_comments(file.path):
+        return
+    try:
+        json.loads(file.content.lstrip("\ufeff"))
+    except (ValueError, RecursionError) as error:
+        # The parser's message names a position, never the file's contents.
+        yield Finding("high", "Syntax", file.path, getattr(error, "lineno", 1),
+                      f"JSON cannot be read: {getattr(error, 'msg', 'nested too deeply')}")
+
+
+def syntax(file):
+    yield from python_syntax(file)
+    yield from json_syntax(file)
+
+
 ENV_EXAMPLES = (".example", ".sample", ".template", ".dist")
 LARGE_BYTES = 1_000_000
 
@@ -86,7 +111,7 @@ def added_files(file):
 CHECKS = [
     ("Secrets", "No passwords or keys in the new lines", secrets),
     ("Leftovers", "No debugging or merge leftovers", leftovers),
-    ("Syntax", "Changed Python files can be read", python_syntax),
+    ("Syntax", "Changed Python and JSON files can be read", syntax),
     ("Files", "No risky files added", added_files),
 ]
 

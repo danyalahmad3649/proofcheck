@@ -7,7 +7,7 @@ Small features, one at a time. Each needs a test and a README line if users can 
 - [x] Detect Google API keys
 - [x] Warn when a .env file is added
 - [x] Warn about large added files
-- [ ] Check changed JSON files parse
+- [x] Check changed JSON files parse
 - [ ] Check changed TOML files parse
 - [ ] Flag bare except in Python
 - [ ] Flag except blocks that only pass
