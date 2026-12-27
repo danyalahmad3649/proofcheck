@@ -14,6 +14,7 @@ class ChangedFile:
     added: list  # (line number, text) for every added line
     content: str  # the whole file after the change, or None if it was not read
     new: bool = False  # the change added this file
+    size: int = 0  # bytes, filled in for added files
 
 
 def git(root, *args):
@@ -48,6 +49,18 @@ def added_names(root, *command):
     """Return the paths that a git diff or show command reports as added."""
     output = git(root, *command, "--no-renames", "--diff-filter=A", "--name-only", "-z")
     return [name for name in output.split("\0") if name]
+
+
+def committed_sizes(root):
+    """Return {path: bytes} for every file in the last commit."""
+    sizes = {}
+    for entry in git(root, "ls-tree", "-r", "-l", "-z", "HEAD").split("\0"):
+        if entry:
+            details, path = entry.split("\t", 1)
+            size = details.split()[-1]
+            if size.isdigit():  # submodules show "-"
+                sizes[path] = int(size)
+    return sizes
 
 
 def read_file(path):
@@ -102,4 +115,10 @@ def collect(folder):
     # Added files with no readable lines (binary, empty or large) still count.
     for path in sorted(fresh - {file.path for file in files}):
         files.append(ChangedFile(path, [], None, new=True))
+    sizes = committed_sizes(root) if label == "last commit" else None
+    for file in files:
+        if file.new and sizes is not None:
+            file.size = sizes.get(file.path, 0)
+        elif file.new and (root / file.path).is_file():
+            file.size = (root / file.path).stat().st_size
     return label, files

@@ -67,6 +67,7 @@ def python_syntax(file):
 
 
 ENV_EXAMPLES = (".example", ".sample", ".template", ".dist")
+LARGE_BYTES = 1_000_000
 
 
 def added_files(file):
@@ -77,6 +78,9 @@ def added_files(file):
     if is_env and not name.endswith(ENV_EXAMPLES):
         yield Finding("medium", "Files", file.path, 1,
                       "Environment file added; these often hold secrets")
+    if file.size > LARGE_BYTES:
+        yield Finding("medium", "Files", file.path, 1,
+                      f"Large file added ({file.size / 1_000_000:.1f} MB)")
 
 
 CHECKS = [

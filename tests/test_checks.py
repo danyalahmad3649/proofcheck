@@ -103,6 +103,16 @@ class ProofCheckTests(unittest.TestCase):
         self.write(".env", "A=2\n")
         self.assertEqual(self.results()[2], [])
 
+    def test_large_added_file_is_flagged(self):
+        self.write("small.txt", "x\n")
+        (self.root / "big.bin").write_bytes(b"\0" * 1_500_000)
+        expected = [("big.bin", "Large file added (1.5 MB)")]
+        self.assertEqual([(f.path, f.message) for f in self.results()[2]], expected)
+        self.commit()
+        label, _, findings = self.results()
+        self.assertEqual(label, "last commit")
+        self.assertEqual([(f.path, f.message) for f in findings], expected)
+
 
 if __name__ == "__main__":
     unittest.main()
