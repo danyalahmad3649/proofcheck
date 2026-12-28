@@ -149,6 +149,12 @@ def risky_python(file):
             if node.type is None and node.lineno in added:
                 yield Finding("medium", "Risky code", file.path, node.lineno,
                               "Bare except also catches Ctrl+C and exit; name the error")
+            # Either the except line or a pass under it may be the new part.
+            lines = {node.lineno, *(statement.lineno for statement in node.body)}
+            only_pass = all(isinstance(statement, ast.Pass) for statement in node.body)
+            if only_pass and lines & added:
+                yield Finding("medium", "Risky code", file.path, node.lineno,
+                              "Error is silently ignored (except block only has pass)")
 
 
 CHECKS = [

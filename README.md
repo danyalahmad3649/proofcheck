@@ -23,6 +23,7 @@ Run that from the ProofCheck folder. The exit code is `1` when something serious
 - `TODO` and `FIXME` notes in new lines
 - Python, JSON and TOML files that no longer parse (TOML needs Python 3.11+)
 - Bare `except:` in new Python lines
+- `except` blocks that only `pass`, hiding errors
 - Newly added `.env` files (examples such as `.env.example` are allowed)
 - Added files larger than 1 MB
 

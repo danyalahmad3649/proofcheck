@@ -142,6 +142,16 @@ class ProofCheckTests(unittest.TestCase):
         self.assertEqual([(f.line, f.check, f.level) for f in findings],
                          [(11, "Risky code", "medium")])
 
+    def test_except_that_only_passes_is_flagged(self):
+        old = "try:\n    x = 1\nexcept OSError:\n    pass\n"
+        self.write("a.py", old + "try:\n    x = 2\nexcept KeyError:\n    x = 3\n")
+        self.commit()
+        self.assertEqual([f.line for f in self.results()[2]], [3])
+        self.write("a.py", old + "try:\n    x = 2\nexcept KeyError:\n    pass\n")
+        _, _, findings = self.results()
+        self.assertEqual([(f.line, f.message) for f in findings],
+                         [(7, "Error is silently ignored (except block only has pass)")])
+
 
 if __name__ == "__main__":
     unittest.main()

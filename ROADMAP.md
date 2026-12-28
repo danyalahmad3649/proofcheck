@@ -10,7 +10,7 @@ Small features, one at a time. Each needs a test and a README line if users can 
 - [x] Check changed JSON files parse
 - [x] Check changed TOML files parse
 - [x] Flag bare except in Python
-- [ ] Flag except blocks that only pass
+- [x] Flag except blocks that only pass
 - [ ] Flag eval and exec
 - [ ] Flag shell=True in subprocess calls
 - [ ] Flag disabled TLS verification
