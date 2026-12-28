@@ -122,6 +122,16 @@ class ProofCheckTests(unittest.TestCase):
                          [("bad.json", "Syntax", "high")])
         self.assertIn("JSON cannot be read", findings[0].message)
 
+    @unittest.skipIf(checks.tomllib is None, "TOML needs Python 3.11+")
+    def test_broken_toml_is_found(self):
+        self.write("ok.toml", "[tool]\nname = 'a'\n")
+        self.write("bad.toml", "[tool]\nname = \n")
+        self.write("open.toml", 'a = """\nx\n')
+        _, _, findings = self.results()
+        self.assertEqual([(f.path, f.line, f.message) for f in findings],
+                         [("bad.toml", 2, "TOML cannot be read"),
+                          ("open.toml", 2, "TOML cannot be read")])
+
 
 if __name__ == "__main__":
     unittest.main()

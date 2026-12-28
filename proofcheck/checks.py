@@ -4,6 +4,11 @@ import re
 import warnings
 from dataclasses import dataclass
 
+try:
+    import tomllib
+except ImportError:  # Python 3.10 has no TOML reader
+    tomllib = None
+
 
 @dataclass
 class Finding:
@@ -86,9 +91,22 @@ def json_syntax(file):
                       f"JSON cannot be read: {getattr(error, 'msg', 'nested too deeply')}")
 
 
+def toml_syntax(file):
+    if tomllib is None or not file.path.lower().endswith(".toml") or file.content is None:
+        return
+    try:
+        tomllib.loads(file.content.lstrip("\ufeff"))
+    except (ValueError, RecursionError) as error:
+        # Only the line number is kept: the parser's message can quote the file.
+        found = re.search(r"at line (\d+)", str(error))
+        number = int(found.group(1)) if found else max(1, len(file.content.splitlines()))
+        yield Finding("high", "Syntax", file.path, number, "TOML cannot be read")
+
+
 def syntax(file):
     yield from python_syntax(file)
     yield from json_syntax(file)
+    yield from toml_syntax(file)
 
 
 ENV_EXAMPLES = (".example", ".sample", ".template", ".dist")
@@ -111,7 +129,7 @@ def added_files(file):
 CHECKS = [
     ("Secrets", "No passwords or keys in the new lines", secrets),
     ("Leftovers", "No debugging or merge leftovers", leftovers),
-    ("Syntax", "Changed Python and JSON files can be read", syntax),
+    ("Syntax", "Changed Python, JSON and TOML files can be read", syntax),
     ("Files", "No risky files added", added_files),
 ]
 
