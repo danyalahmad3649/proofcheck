@@ -132,6 +132,16 @@ class ProofCheckTests(unittest.TestCase):
                          [("bad.toml", 2, "TOML cannot be read"),
                           ("open.toml", 2, "TOML cannot be read")])
 
+    def test_new_bare_except_is_flagged(self):
+        old = "try:\n    x = 1\nexcept:\n    x = 2\n"
+        self.write("a.py", old)
+        self.commit()
+        self.write("a.py", old + "try:\n    x = 3\nexcept ValueError:\n    x = 4\n"
+                   "try:\n    x = 5\nexcept:\n    x = 6\ns = 'except:'\n")
+        _, _, findings = self.results()
+        self.assertEqual([(f.line, f.check, f.level) for f in findings],
+                         [(11, "Risky code", "medium")])
+
 
 if __name__ == "__main__":
     unittest.main()

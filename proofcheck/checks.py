@@ -1,4 +1,5 @@
 """The checks. Each one takes a ChangedFile and yields Finding objects."""
+import ast
 import json
 import re
 import warnings
@@ -126,11 +127,36 @@ def added_files(file):
                       f"Large file added ({file.size / 1_000_000:.1f} MB)")
 
 
+def parse_python(file):
+    """Return the syntax tree of a Python file, or None if it cannot be read."""
+    if not file.path.endswith(".py") or file.content is None:
+        return None
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            return ast.parse(file.content.lstrip("\ufeff"))
+    except (SyntaxError, ValueError, RecursionError):
+        return None  # the syntax check reports this
+
+
+def risky_python(file):
+    tree = parse_python(file)
+    if tree is None:
+        return
+    added = {number for number, _ in file.added}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ExceptHandler):
+            if node.type is None and node.lineno in added:
+                yield Finding("medium", "Risky code", file.path, node.lineno,
+                              "Bare except also catches Ctrl+C and exit; name the error")
+
+
 CHECKS = [
     ("Secrets", "No passwords or keys in the new lines", secrets),
     ("Leftovers", "No debugging or merge leftovers", leftovers),
     ("Syntax", "Changed Python, JSON and TOML files can be read", syntax),
     ("Files", "No risky files added", added_files),
+    ("Risky code", "No risky habits in new Python code", risky_python),
 ]
 
 
