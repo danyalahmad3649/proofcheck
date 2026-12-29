@@ -152,6 +152,14 @@ class ProofCheckTests(unittest.TestCase):
         self.assertEqual([(f.line, f.message) for f in findings],
                          [(7, "Error is silently ignored (except block only has pass)")])
 
+    def test_new_eval_and_exec_are_flagged(self):
+        self.write("a.py", "eval('1')\n")
+        self.commit()
+        self.write("a.py", "eval('1')\nexec('x = 1')\ny = eval('2')\nmodel.eval()\ns = 'eval(x)'\n")
+        _, _, findings = self.results()
+        self.assertEqual([(f.line, f.check) for f in findings],
+                         [(2, "Risky code"), (3, "Risky code")])
+
 
 if __name__ == "__main__":
     unittest.main()

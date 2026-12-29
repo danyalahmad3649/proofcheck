@@ -145,6 +145,10 @@ def risky_python(file):
         return
     added = {number for number, _ in file.added}
     for node in ast.walk(tree):
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                and node.func.id in ("eval", "exec") and node.lineno in added):
+            yield Finding("medium", "Risky code", file.path, node.lineno,
+                          f"{node.func.id}() runs text as code; never give it outside input")
         if isinstance(node, ast.ExceptHandler):
             if node.type is None and node.lineno in added:
                 yield Finding("medium", "Risky code", file.path, node.lineno,
