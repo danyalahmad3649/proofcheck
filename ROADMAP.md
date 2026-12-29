@@ -12,7 +12,7 @@ Small features, one at a time. Each needs a test and a README line if users can 
 - [x] Flag bare except in Python
 - [x] Flag except blocks that only pass
 - [x] Flag eval and exec
-- [ ] Flag shell=True in subprocess calls
+- [x] Flag shell=True in subprocess calls
 - [ ] Flag disabled TLS verification
 - [ ] Flag skipped or disabled tests
 - [ ] Warn when code changes but no test does

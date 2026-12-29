@@ -160,6 +160,16 @@ class ProofCheckTests(unittest.TestCase):
         self.assertEqual([(f.line, f.check) for f in findings],
                          [(2, "Risky code"), (3, "Risky code")])
 
+    def test_shell_true_is_flagged_in_subprocess_calls(self):
+        old = "import subprocess\nsubprocess.run(\n    'ls',\n)\n"
+        self.write("a.py", old)
+        self.commit()
+        self.write("a.py", old.replace("'ls',\n", "'ls',\n    shell=True,\n")
+                   + "subprocess.Popen('ls', shell=True)\nsubprocess.run(['ls'], shell=False)\n")
+        _, _, findings = self.results()
+        self.assertEqual([(f.line, f.check) for f in findings],
+                         [(4, "Risky code"), (6, "Risky code")])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -139,6 +139,23 @@ def parse_python(file):
         return None  # the syntax check reports this
 
 
+SUBPROCESS_CALLS = ("run", "call", "check_call", "check_output", "Popen")
+
+
+def call_name(node):
+    """Return the last part of the called name: "run" for subprocess.run(...)."""
+    return getattr(node.func, "attr", getattr(node.func, "id", None))
+
+
+def keyword_is(node, name, value):
+    """Return the line of a name=value argument in a call, or None."""
+    for keyword in node.keywords:
+        if (keyword.arg == name and isinstance(keyword.value, ast.Constant)
+                and keyword.value.value is value):
+            return keyword.value.lineno
+    return None
+
+
 def risky_python(file):
     tree = parse_python(file)
     if tree is None:
@@ -149,6 +166,12 @@ def risky_python(file):
                 and node.func.id in ("eval", "exec") and node.lineno in added):
             yield Finding("medium", "Risky code", file.path, node.lineno,
                           f"{node.func.id}() runs text as code; never give it outside input")
+        if isinstance(node, ast.Call) and call_name(node) in SUBPROCESS_CALLS:
+            # The call may be old and only the shell=True argument new.
+            line = keyword_is(node, "shell", True)
+            if line and {line, node.lineno} & added:
+                yield Finding("medium", "Risky code", file.path, line,
+                              "shell=True lets input run extra commands; pass a list instead")
         if isinstance(node, ast.ExceptHandler):
             if node.type is None and node.lineno in added:
                 yield Finding("medium", "Risky code", file.path, node.lineno,
