@@ -13,7 +13,7 @@ Small features, one at a time. Each needs a test and a README line if users can 
 - [x] Flag except blocks that only pass
 - [x] Flag eval and exec
 - [x] Flag shell=True in subprocess calls
-- [ ] Flag disabled TLS verification
+- [x] Flag disabled TLS verification
 - [ ] Flag skipped or disabled tests
 - [ ] Warn when code changes but no test does
 - [ ] List newly added dependencies

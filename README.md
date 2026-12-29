@@ -25,6 +25,7 @@ Run that from the ProofCheck folder. The exit code is `1` when something serious
 - Bare `except:` in new Python lines
 - `eval()` and `exec()` calls in new Python lines
 - `shell=True` in new subprocess calls
+- Turned-off TLS certificate checks in new Python, JavaScript, TypeScript and Go lines
 - `except` blocks that only `pass`, hiding errors
 - Newly added `.env` files (examples such as `.env.example` are allowed)
 - Added files larger than 1 MB

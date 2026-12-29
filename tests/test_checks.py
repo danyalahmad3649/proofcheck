@@ -170,6 +170,21 @@ class ProofCheckTests(unittest.TestCase):
         self.assertEqual([(f.line, f.check) for f in findings],
                          [(4, "Risky code"), (6, "Risky code")])
 
+    def test_disabled_tls_checks_are_flagged(self):
+        self.write("a.py", "import requests, ssl\n"
+                   "requests.get(url, verify=False)\n"
+                   "c = ssl._create_unverified_context()\n"
+                   "c.check_hostname = False\n"
+                   "c.verify_mode = ssl.CERT_NONE\n"
+                   "requests.get(url, verify=True)\n"
+                   "jwt.decode(token, verify=False)\n")
+        self.write("b.js", "const a = { rejectUnauthorized: false };\n")
+        self.write("c.go", "cfg := &tls.Config{InsecureSkipVerify: true}\n")
+        _, _, findings = self.results()
+        self.assertEqual([(f.path, f.line) for f in findings],
+                         [("a.py", 2), ("a.py", 3), ("a.py", 4), ("a.py", 5),
+                          ("b.js", 1), ("c.go", 1)])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -156,6 +156,39 @@ def keyword_is(node, name, value):
     return None
 
 
+HTTP_CALLS = ("get", "post", "put", "patch", "delete", "head", "options", "request",
+              "stream", "Client", "AsyncClient")
+TLS_OFF = "TLS certificate checking is turned off"
+TLS_PATTERNS = [
+    ((".js", ".jsx", ".ts", ".tsx"), re.compile(
+        r"\brejectUnauthorized\s*:\s*false\b|\bNODE_TLS_REJECT_UNAUTHORIZED\s*=\s*[\"']?0")),
+    ((".go",), re.compile(r"\bInsecureSkipVerify\s*[:=]\s*true\b")),
+]
+
+
+def tls_off_line(node):
+    """Return the line where a Python node turns off certificate checks, or None."""
+    if isinstance(node, ast.Call) and call_name(node) in HTTP_CALLS:
+        return keyword_is(node, "verify", False)
+    if isinstance(node, ast.Attribute) and node.attr == "_create_unverified_context":
+        return node.lineno
+    if isinstance(node, ast.Assign):
+        names = {getattr(target, "attr", None) for target in node.targets}
+        value = node.value
+        if ("verify_mode" in names and getattr(value, "attr", None) == "CERT_NONE"
+                or "check_hostname" in names and getattr(value, "value", None) is False):
+            return node.lineno
+    return None
+
+
+def disabled_tls(file):
+    for endings, pattern in TLS_PATTERNS:
+        if file.path.endswith(endings):
+            for number, text in file.added:
+                if pattern.search(text):
+                    yield Finding("medium", "Risky code", file.path, number, TLS_OFF)
+
+
 def risky_python(file):
     tree = parse_python(file)
     if tree is None:
@@ -172,6 +205,8 @@ def risky_python(file):
             if line and {line, node.lineno} & added:
                 yield Finding("medium", "Risky code", file.path, line,
                               "shell=True lets input run extra commands; pass a list instead")
+        if (line := tls_off_line(node)) and line in added:
+            yield Finding("medium", "Risky code", file.path, line, TLS_OFF)
         if isinstance(node, ast.ExceptHandler):
             if node.type is None and node.lineno in added:
                 yield Finding("medium", "Risky code", file.path, node.lineno,
@@ -184,12 +219,17 @@ def risky_python(file):
                               "Error is silently ignored (except block only has pass)")
 
 
+def risky_code(file):
+    yield from risky_python(file)
+    yield from disabled_tls(file)
+
+
 CHECKS = [
     ("Secrets", "No passwords or keys in the new lines", secrets),
     ("Leftovers", "No debugging or merge leftovers", leftovers),
     ("Syntax", "Changed Python, JSON and TOML files can be read", syntax),
     ("Files", "No risky files added", added_files),
-    ("Risky code", "No risky habits in new Python code", risky_python),
+    ("Risky code", "No risky habits in new code", risky_code),
 ]
 
 
