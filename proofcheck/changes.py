@@ -6,6 +6,8 @@ from pathlib import Path
 
 MAX_BYTES = 1_000_000
 HUNK = re.compile(r"^@@ -\S+ \+(\d+)")
+# Files that list dependencies; their old version is read too.
+MANIFEST = re.compile(r"(?:^|/)(?:requirements[^/]*\.txt|package\.json|pyproject\.toml)$")
 
 
 @dataclass
@@ -15,6 +17,7 @@ class ChangedFile:
     content: str  # the whole file after the change, or None if it was not read
     new: bool = False  # the change added this file
     size: int = 0  # bytes, filled in for added files
+    old: str = None  # the text before the change, only read for dependency lists
 
 
 def git(root, *args):
@@ -61,6 +64,14 @@ def committed_sizes(root):
             if size.isdigit():  # submodules show "-"
                 sizes[path] = int(size)
     return sizes
+
+
+def old_text(root, commit, path):
+    """Return a file as it was in a commit, or None if it was not there."""
+    try:
+        return git(root, "show", f"{commit}:{path}")
+    except RuntimeError:
+        return None
 
 
 def read_file(path):
@@ -110,8 +121,11 @@ def collect(folder):
             content = git(root, "show", f"HEAD:{path}")
             if len(content) <= MAX_BYTES:
                 files.append(ChangedFile(path, added, content))
+    before = "HEAD~1" if label == "last commit" else "HEAD"
     for file in files:
         file.new = file.path in fresh
+        if not file.new and MANIFEST.search(file.path):
+            file.old = old_text(root, before, file.path)
     # Added files with no readable lines (binary, empty or large) still count.
     for path in sorted(fresh - {file.path for file in files}):
         files.append(ChangedFile(path, [], None, new=True))

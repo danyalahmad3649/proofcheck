@@ -213,6 +213,28 @@ class ProofCheckTests(unittest.TestCase):
         self.write("notes.txt", "line\n" * 20)
         self.assertEqual(self.results()[2], [])
 
+    def test_only_newly_added_dependencies_are_listed(self):
+        self.write("requirements.txt", "requests==1.0\n")
+        self.write("package.json", '{"dependencies": {"react": "1"}}\n')
+        self.commit()
+        self.write("requirements.txt", "# web\nrequests==2.0\nFlask_Cors>=1\n-r other.txt\n")
+        self.write("package.json",
+                   '{"dependencies": {"react": "2"},\n "devDependencies": {"jest": "1"}}\n')
+        expected = [("package.json", 2, "New dependency: jest"),
+                    ("requirements.txt", 3, "New dependency: flask-cors")]
+        self.assertEqual([(f.path, f.line, f.message) for f in self.results()[2]], expected)
+        self.commit()
+        label, _, findings = self.results()
+        self.assertEqual(label, "last commit")
+        self.assertEqual([(f.path, f.line, f.message) for f in findings], expected)
+
+    @unittest.skipIf(checks.tomllib is None, "TOML needs Python 3.11+")
+    def test_dependencies_in_a_new_pyproject_are_listed(self):
+        self.write("pyproject.toml", '[project]\nname = "a"\ndependencies = ["httpx>=1"]\n')
+        _, _, findings = self.results()
+        self.assertEqual([(f.line, f.check, f.message) for f in findings],
+                         [(3, "Dependencies", "New dependency: httpx")])
+
 
 if __name__ == "__main__":
     unittest.main()

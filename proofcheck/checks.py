@@ -166,6 +166,52 @@ def added_files(file):
                       f"Large file added ({file.size / 1_000_000:.1f} MB)")
 
 
+REQUIREMENT = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?=$|[\[<>=!~;@(#])")
+PACKAGE_JSON_KEYS = ("dependencies", "devDependencies", "optionalDependencies",
+                     "peerDependencies")
+
+
+def python_names(lines):
+    """Return the package names in requirement lines such as "requests>=2"."""
+    found = (REQUIREMENT.match(line) for line in lines if isinstance(line, str))
+    return {re.sub(r"[-_.]+", "-", match.group(1)).lower() for match in found if match}
+
+
+def dependencies(path, text):
+    """Return the names a dependency file lists, or None if it cannot be read."""
+    name = path.rsplit("/", 1)[-1]
+    text = text.lstrip("\ufeff")
+    try:
+        if name.startswith("requirements") and name.endswith(".txt"):
+            return python_names(text.splitlines())
+        if name == "package.json":
+            data = json.loads(text)
+            return {package for key in PACKAGE_JSON_KEYS for package in data.get(key, {})}
+        if name == "pyproject.toml" and tomllib:
+            project = tomllib.loads(text).get("project", {})
+            lines = list(project.get("dependencies", []))
+            for group in project.get("optional-dependencies", {}).values():
+                lines += group
+            return python_names(lines)
+    except (ValueError, TypeError, AttributeError, RecursionError):
+        pass  # the syntax check reports broken files
+    return None
+
+
+def new_dependencies(file):
+    if file.content is None or (file.old is None and not file.new):
+        return
+    now = dependencies(file.path, file.content)
+    before = set() if file.new else dependencies(file.path, file.old)
+    if now is None or before is None:
+        return
+    for name in sorted(now - before):
+        # Point at the added line that names it ("_", "-" and "." are the same).
+        spelling = re.compile("[-_.]+".join(map(re.escape, name.split("-"))), re.IGNORECASE)
+        line = next((number for number, text in file.added if spelling.search(text)), 1)
+        yield Finding("medium", "Dependencies", file.path, line, f"New dependency: {name}")
+
+
 def parse_python(file):
     """Return the syntax tree of a Python file, or None if it cannot be read."""
     if not file.path.endswith(".py") or file.content is None:
@@ -274,6 +320,7 @@ CHECKS = [
     ("Syntax", "Changed Python, JSON and TOML files can be read", each(syntax)),
     ("Files", "No risky files added", each(added_files)),
     ("Tests", "Tests stay on and change along with the code", tests),
+    ("Dependencies", "New packages are listed for you to check", each(new_dependencies)),
     ("Risky code", "No risky habits in new code", each(risky_code)),
 ]
 
