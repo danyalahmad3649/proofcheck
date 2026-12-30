@@ -37,6 +37,13 @@ LEFTOVERS = [
     ((".js", ".jsx", ".ts", ".tsx"), "console.log left in", re.compile(r"^\s*console\.log\(")),
 ]
 
+# skipIf and skipif are left alone: they only skip where a test cannot run.
+SKIPPED_TESTS = [
+    ((".py",), re.compile(r"^\s*@(?:unittest\.skip|(?:pytest\.)?mark\.(?:skip|xfail))\b")),
+    ((".js", ".jsx", ".ts", ".tsx"), re.compile(
+        r"^\s*(?:(?:it|test|describe)\.skip|x(?:it|test|describe))\s*\(")),
+]
+
 CONFLICT = re.compile(r"^(?:<{7}|>{7})(?: |$)")
 NOTE = re.compile(r"\b(?:TODO|FIXME)\b")
 
@@ -59,6 +66,14 @@ def leftovers(file):
         for endings, name, pattern in LEFTOVERS:
             if file.path.endswith(endings) and pattern.search(text):
                 yield Finding("medium", "Leftovers", file.path, number, name)
+
+
+def skipped_tests(file):
+    for endings, pattern in SKIPPED_TESTS:
+        if file.path.endswith(endings):
+            for number, text in file.added:
+                if pattern.search(text):
+                    yield Finding("medium", "Tests", file.path, number, "Test skipped or disabled")
 
 
 def python_syntax(file):
@@ -229,6 +244,7 @@ CHECKS = [
     ("Leftovers", "No debugging or merge leftovers", leftovers),
     ("Syntax", "Changed Python, JSON and TOML files can be read", syntax),
     ("Files", "No risky files added", added_files),
+    ("Tests", "No tests switched off", skipped_tests),
     ("Risky code", "No risky habits in new code", risky_code),
 ]
 

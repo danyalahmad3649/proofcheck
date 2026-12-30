@@ -185,6 +185,20 @@ class ProofCheckTests(unittest.TestCase):
                          [("a.py", 2), ("a.py", 3), ("a.py", 4), ("a.py", 5),
                           ("b.js", 1), ("c.go", 1)])
 
+    def test_new_skipped_tests_are_flagged(self):
+        self.write("test_a.py", "import unittest\n"
+                   "@unittest.skip('later')\n"
+                   "def test_a(): pass\n"
+                   "@pytest.mark.xfail\n"
+                   "def test_b(): pass\n"
+                   "@unittest.skipIf(False, 'x')\n"
+                   "def test_c(): pass\n")
+        self.write("a.test.js", "it.skip('a', f);\nxdescribe('b', f);\nit('c', f);\nexit(1);\n")
+        _, _, findings = self.results()
+        self.assertEqual([(f.path, f.line, f.check) for f in findings],
+                         [("a.test.js", 1, "Tests"), ("a.test.js", 2, "Tests"),
+                          ("test_a.py", 2, "Tests"), ("test_a.py", 4, "Tests")])
+
 
 if __name__ == "__main__":
     unittest.main()
