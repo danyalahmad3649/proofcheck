@@ -1,4 +1,4 @@
-"""The checks. Each one takes a ChangedFile and yields Finding objects."""
+"""The checks. Each one looks at ChangedFile objects and yields Finding objects."""
 import ast
 import json
 import re
@@ -74,6 +74,30 @@ def skipped_tests(file):
             for number, text in file.added:
                 if pattern.search(text):
                     yield Finding("medium", "Tests", file.path, number, "Test skipped or disabled")
+
+
+CODE_ENDINGS = (".py", ".js", ".jsx", ".ts", ".tsx", ".go")
+TEST_PATH = re.compile(r"(?:^|/)(?:tests?|__tests__)/|(?:^|/)test_[^/]*\.py$"
+                       r"|_test\.(?:py|go)$|\.(?:test|spec)\.[jt]sx?$")
+UNTESTED_LINES = 10  # smaller changes are let through
+
+
+def missing_tests(files):
+    if any(TEST_PATH.search(file.path) for file in files):
+        return
+    changed = [(file.path, number) for file in files if file.path.endswith(CODE_ENDINGS)
+               for number, text in file.added
+               if text.strip() and not text.lstrip().startswith(("#", "//"))]
+    if len(changed) >= UNTESTED_LINES:
+        path, line = changed[0]
+        yield Finding("medium", "Tests", path, line,
+                      f"{len(changed)} new lines of code, but no test file changed")
+
+
+def tests(files):
+    for file in files:
+        yield from skipped_tests(file)
+    yield from missing_tests(files)
 
 
 def python_syntax(file):
@@ -239,16 +263,21 @@ def risky_code(file):
     yield from disabled_tls(file)
 
 
+def each(check):
+    """Make a check of one file into a check of the whole change."""
+    return lambda files: (finding for file in files for finding in check(file))
+
+
 CHECKS = [
-    ("Secrets", "No passwords or keys in the new lines", secrets),
-    ("Leftovers", "No debugging or merge leftovers", leftovers),
-    ("Syntax", "Changed Python, JSON and TOML files can be read", syntax),
-    ("Files", "No risky files added", added_files),
-    ("Tests", "No tests switched off", skipped_tests),
-    ("Risky code", "No risky habits in new code", risky_code),
+    ("Secrets", "No passwords or keys in the new lines", each(secrets)),
+    ("Leftovers", "No debugging or merge leftovers", each(leftovers)),
+    ("Syntax", "Changed Python, JSON and TOML files can be read", each(syntax)),
+    ("Files", "No risky files added", each(added_files)),
+    ("Tests", "Tests stay on and change along with the code", tests),
+    ("Risky code", "No risky habits in new code", each(risky_code)),
 ]
 
 
 def run(files):
-    findings = [f for _, _, check in CHECKS for file in files for f in check(file)]
+    findings = [f for _, _, check in CHECKS for f in check(files)]
     return sorted(findings, key=lambda f: (f.level != "high", f.path, f.line))

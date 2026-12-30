@@ -28,6 +28,7 @@ Run that from the ProofCheck folder. The exit code is `1` when something serious
 - Turned-off TLS certificate checks in new Python, JavaScript, TypeScript and Go lines
 - `except` blocks that only `pass`, hiding errors
 - Newly skipped or disabled tests in Python, JavaScript and TypeScript
+- Ten or more new lines of Python, JavaScript, TypeScript or Go with no test file changed
 - Newly added `.env` files (examples such as `.env.example` are allowed)
 - Added files larger than 1 MB
 

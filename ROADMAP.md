@@ -15,7 +15,7 @@ Small features, one at a time. Each needs a test and a README line if users can 
 - [x] Flag shell=True in subprocess calls
 - [x] Flag disabled TLS verification
 - [x] Flag skipped or disabled tests
-- [ ] Warn when code changes but no test does
+- [x] Warn when code changes but no test does
 - [ ] List newly added dependencies
 - [ ] Flag imports of modules that cannot be found
 - [ ] Flag unpinned new dependencies

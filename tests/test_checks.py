@@ -199,6 +199,20 @@ class ProofCheckTests(unittest.TestCase):
                          [("a.test.js", 1, "Tests"), ("a.test.js", 2, "Tests"),
                           ("test_a.py", 2, "Tests"), ("test_a.py", 4, "Tests")])
 
+    def test_code_without_a_test_change_is_flagged(self):
+        code = "# a comment\n\n" + "".join(f"x{n} = {n}\n" for n in range(10))
+        self.write("a.py", code)
+        _, _, findings = self.results()
+        self.assertEqual([(f.path, f.line, f.message) for f in findings],
+                         [("a.py", 3, "10 new lines of code, but no test file changed")])
+        self.write("test_a.py", "import a\n")
+        self.assertEqual(self.results()[2], [])
+
+    def test_small_change_without_a_test_passes(self):
+        self.write("a.py", "".join(f"x{n} = {n}\n" for n in range(9)))
+        self.write("notes.txt", "line\n" * 20)
+        self.assertEqual(self.results()[2], [])
+
 
 if __name__ == "__main__":
     unittest.main()
