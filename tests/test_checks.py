@@ -264,6 +264,17 @@ class ProofCheckTests(unittest.TestCase):
         unpinned = [f.message.split()[0] for f in findings if "has no version" in f.message]
         self.assertEqual(unpinned, ["a", "b", "flask", "rich"])
 
+    def test_sql_built_with_string_formatting_is_flagged(self):
+        self.write("a.py", 'a = f"SELECT * FROM t WHERE id = {x}"\n'
+                   'b = "DELETE FROM t WHERE id = %s" % x\n'
+                   'c = "insert into t values ({})".format(x)\n'
+                   'd = "UPDATE t SET a = " + x + " WHERE b = " + y\n'
+                   'db.execute("SELECT * FROM t WHERE id = ?", (x,))\n'
+                   'e = "SELECT a " + "FROM t"\n'
+                   'f = f"Select a file from {folder}" if 0 else "%s items" % x\n')
+        _, _, findings = self.results()
+        self.assertEqual([f.line for f in findings if "SQL" in f.message], [1, 2, 3, 4])
+
 
 if __name__ == "__main__":
     unittest.main()

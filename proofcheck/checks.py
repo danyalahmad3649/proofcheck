@@ -364,8 +364,66 @@ def missing_imports(file):
                               f"Cannot find module {name}; check the name or install it")
 
 
+SQL = re.compile(r"\s*(?:SELECT\s.+?\sFROM\s|INSERT\s+INTO\s|UPDATE\s+\S+\s+SET\s"
+                 r"|DELETE\s+FROM\s)", re.IGNORECASE | re.DOTALL)
+
+
+def literal_text(node):
+    """Return the text of a string expression, with "?" for each inserted value."""
+    if isinstance(node, ast.Constant):
+        return node.value if isinstance(node.value, str) else "?"
+    if isinstance(node, ast.JoinedStr):
+        return "".join(map(literal_text, node.values))
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        return literal_text(node.left) + literal_text(node.right)
+    return "?"
+
+
+def formatted_string(node):
+    """Return the text of a string that has values put into it, or None."""
+    if isinstance(node, ast.JoinedStr):
+        if any(isinstance(part, ast.FormattedValue) for part in node.values):
+            return literal_text(node)
+    elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
+        return literal_text(node.left)
+    elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        parts = list(ast.walk(node))
+        # Joining only constants is just a long string split in two.
+        if any(isinstance(part, (ast.Name, ast.Attribute, ast.Subscript, ast.Call))
+               for part in parts):
+            return literal_text(node)
+    elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "format"):
+        return literal_text(node.func.value)
+    return None
+
+
+def looks_like_sql(text):
+    # "Select a file from" is a sentence; queries are not written with one capital.
+    match = SQL.match(text)
+    word = match.group().split()[0] if match else ""
+    return word.isupper() or word.islower()
+
+
+def formatted_sql(file):
+    tree = parse_python(file)
+    if tree is None:
+        return
+    added = {number for number, _ in file.added}
+    reported = set()  # one query can hold several joins
+    for node in ast.walk(tree):
+        text = formatted_string(node)
+        if text is None or not looks_like_sql(text) or node.lineno in reported:
+            continue
+        if added.intersection(range(node.lineno, node.end_lineno + 1)):
+            reported.add(node.lineno)
+            yield Finding("medium", "Risky code", file.path, node.lineno,
+                          "SQL built from text allows injection; pass values as parameters")
+
+
 def risky_code(file):
     yield from risky_python(file)
+    yield from formatted_sql(file)
     yield from disabled_tls(file)
 
 
