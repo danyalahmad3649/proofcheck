@@ -235,6 +235,25 @@ class ProofCheckTests(unittest.TestCase):
         self.assertEqual([(f.line, f.check, f.message) for f in findings],
                          [(3, "Dependencies", "New dependency: httpx")])
 
+    def test_new_imports_that_cannot_be_found_are_flagged(self):
+        (self.root / "src" / "mypkg").mkdir(parents=True)
+        self.write("src/mypkg/__init__.py", "")
+        self.write("helper.py", "")
+        missing = "no_such_" + "module"
+        self.write("a.py", "import os, helper, mypkg\n"
+                   "from . import sibling\n"
+                   f"import {missing}.sub\n"
+                   f"from {missing}_two import thing\n"
+                   "try:\n"
+                   f"    import {missing}_three\n"
+                   "except ImportError:\n"
+                   "    thing = None\n")
+        _, _, findings = self.results()
+        self.assertEqual([(f.line, f.check, f.message) for f in findings],
+                         [(3, "Imports", f"Cannot find module {missing}; check the name or install it"),
+                          (4, "Imports",
+                           f"Cannot find module {missing}_two; check the name or install it")])
+
 
 if __name__ == "__main__":
     unittest.main()

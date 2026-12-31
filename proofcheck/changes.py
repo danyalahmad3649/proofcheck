@@ -18,6 +18,7 @@ class ChangedFile:
     new: bool = False  # the change added this file
     size: int = 0  # bytes, filled in for added files
     old: str = None  # the text before the change, only read for dependency lists
+    modules: frozenset = frozenset()  # names of the project's own Python modules
 
 
 def git(root, *args):
@@ -74,6 +75,18 @@ def old_text(root, commit, path):
         return None
 
 
+def local_modules(root):
+    """Return every name a Python file in the project could be imported by."""
+    names = set()
+    listing = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    for path in listing.split("\0"):
+        if path.endswith((".py", ".pyi", ".pyx")):
+            parts = path.split("/")
+            names.update(parts[:-1])
+            names.add(parts[-1].split(".")[0])
+    return frozenset(names)
+
+
 def read_file(path):
     """Return the text of a small text file, or None."""
     if not path.is_file() or path.stat().st_size > MAX_BYTES:
@@ -122,7 +135,9 @@ def collect(folder):
             if len(content) <= MAX_BYTES:
                 files.append(ChangedFile(path, added, content))
     before = "HEAD~1" if label == "last commit" else "HEAD"
+    modules = local_modules(root)
     for file in files:
+        file.modules = modules
         file.new = file.path in fresh
         if not file.new and MANIFEST.search(file.path):
             file.old = old_text(root, before, file.path)

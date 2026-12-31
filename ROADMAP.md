@@ -17,7 +17,7 @@ Small features, one at a time. Each needs a test and a README line if users can 
 - [x] Flag skipped or disabled tests
 - [x] Warn when code changes but no test does
 - [x] List newly added dependencies
-- [ ] Flag imports of modules that cannot be found
+- [x] Flag imports of modules that cannot be found
 - [ ] Flag unpinned new dependencies
 - [ ] Flag SQL built with string formatting
 - [ ] Flag innerHTML assignments

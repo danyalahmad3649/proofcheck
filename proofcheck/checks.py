@@ -1,7 +1,9 @@
 """The checks. Each one looks at ChangedFile objects and yields Finding objects."""
 import ast
+import importlib.util
 import json
 import re
+import sys
 import warnings
 from dataclasses import dataclass
 
@@ -304,6 +306,50 @@ def risky_python(file):
                               "Error is silently ignored (except block only has pass)")
 
 
+def optional_imports(tree):
+    """Return the imports inside a try block that handles a missing module."""
+    inside = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Try):
+            continue
+        caught = {getattr(name, "id", None) for handler in node.handlers if handler.type
+                  for name in ast.walk(handler.type)}
+        if caught & {"ImportError", "ModuleNotFoundError"}:
+            inside.update(child for statement in node.body for child in ast.walk(statement))
+    return inside
+
+
+def installed(name):
+    """Say whether this Python can import a top-level module, without importing it."""
+    if name in sys.stdlib_module_names or name in sys.builtin_module_names:
+        return True
+    try:
+        return importlib.util.find_spec(name) is not None
+    except ValueError:
+        return True  # already loaded in an unusual way
+
+
+def missing_imports(file):
+    tree = parse_python(file)
+    if tree is None:
+        return
+    added = {number for number, _ in file.added}
+    optional = optional_imports(tree)
+    for node in ast.walk(tree):
+        if node in optional or getattr(node, "lineno", None) not in added:
+            continue
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
+            names = [node.module]
+        else:
+            continue
+        for name in dict.fromkeys(name.split(".")[0] for name in names):
+            if name not in file.modules and not installed(name):
+                yield Finding("medium", "Imports", file.path, node.lineno,
+                              f"Cannot find module {name}; check the name or install it")
+
+
 def risky_code(file):
     yield from risky_python(file)
     yield from disabled_tls(file)
@@ -321,6 +367,7 @@ CHECKS = [
     ("Files", "No risky files added", each(added_files)),
     ("Tests", "Tests stay on and change along with the code", tests),
     ("Dependencies", "New packages are listed for you to check", each(new_dependencies)),
+    ("Imports", "New Python imports can be found", each(missing_imports)),
     ("Risky code", "No risky habits in new code", each(risky_code)),
 ]
 
