@@ -254,6 +254,16 @@ class ProofCheckTests(unittest.TestCase):
                           (4, "Imports",
                            f"Cannot find module {missing}_two; check the name or install it")])
 
+    def test_new_dependencies_without_a_version_are_flagged(self):
+        self.write("requirements.txt", "old-one\n")
+        self.commit()
+        self.write("requirements.txt", "old-one\nflask\nrich[jupyter]  # colours\n"
+                   "httpx==1.0\nattrs>=2\n")
+        self.write("package.json", '{"dependencies": {"a": "*", "b": "latest", "c": "^1.0.0"}}\n')
+        _, _, findings = self.results()
+        unpinned = [f.message.split()[0] for f in findings if "has no version" in f.message]
+        self.assertEqual(unpinned, ["a", "b", "flask", "rich"])
+
 
 if __name__ == "__main__":
     unittest.main()

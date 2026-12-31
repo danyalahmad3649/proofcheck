@@ -33,6 +33,7 @@ Run that from the ProofCheck folder. The exit code is `1` when something serious
 - Ten or more new lines of Python, JavaScript, TypeScript or Go with no test file changed
 - Newly added dependencies in `requirements*.txt`, `package.json` and `pyproject.toml`
   (`[project]` table, Python 3.11+)
+- Newly added dependencies listed without any version
 - Newly added `.env` files (examples such as `.env.example` are allowed)
 - Added files larger than 1 MB
 

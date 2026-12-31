@@ -174,13 +174,23 @@ PACKAGE_JSON_KEYS = ("dependencies", "devDependencies", "optionalDependencies",
 
 
 def python_names(lines):
-    """Return the package names in requirement lines such as "requests>=2"."""
+    """Return {name: version part} for requirement lines such as "requests>=2"."""
     found = (REQUIREMENT.match(line) for line in lines if isinstance(line, str))
-    return {re.sub(r"[-_.]+", "-", match.group(1)).lower() for match in found if match}
+    return {re.sub(r"[-_.]+", "-", match.group(1)).lower(): match.string[match.end():]
+            for match in found if match}
+
+
+def no_version(spec):
+    """Say whether a dependency was listed without any version."""
+    if not isinstance(spec, str):
+        return False
+    spec = re.split(r"\s#|;|\s--", spec)[0].strip()
+    spec = re.sub(r"^\[[^\]]*\]", "", spec).strip()  # extras such as [socks]
+    return spec.lower() in ("", "*", "x", "latest")
 
 
 def dependencies(path, text):
-    """Return the names a dependency file lists, or None if it cannot be read."""
+    """Return {name: version} from a dependency file, or None if it cannot be read."""
     name = path.rsplit("/", 1)[-1]
     text = text.lstrip("\ufeff")
     try:
@@ -188,7 +198,8 @@ def dependencies(path, text):
             return python_names(text.splitlines())
         if name == "package.json":
             data = json.loads(text)
-            return {package for key in PACKAGE_JSON_KEYS for package in data.get(key, {})}
+            return {package: version for key in PACKAGE_JSON_KEYS
+                    for package, version in data.get(key, {}).items()}
         if name == "pyproject.toml" and tomllib:
             project = tomllib.loads(text).get("project", {})
             lines = list(project.get("dependencies", []))
@@ -204,14 +215,17 @@ def new_dependencies(file):
     if file.content is None or (file.old is None and not file.new):
         return
     now = dependencies(file.path, file.content)
-    before = set() if file.new else dependencies(file.path, file.old)
+    before = {} if file.new else dependencies(file.path, file.old)
     if now is None or before is None:
         return
-    for name in sorted(now - before):
+    for name in sorted(now.keys() - before.keys()):
         # Point at the added line that names it ("_", "-" and "." are the same).
         spelling = re.compile("[-_.]+".join(map(re.escape, name.split("-"))), re.IGNORECASE)
         line = next((number for number, text in file.added if spelling.search(text)), 1)
         yield Finding("medium", "Dependencies", file.path, line, f"New dependency: {name}")
+        if no_version(now[name]):
+            yield Finding("medium", "Dependencies", file.path, line,
+                          f"{name} has no version, so any release can be installed; pin it")
 
 
 def parse_python(file):
