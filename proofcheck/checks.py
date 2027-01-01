@@ -70,6 +70,21 @@ def leftovers(file):
                 yield Finding("medium", "Leftovers", file.path, number, name)
 
 
+# A home folder only exists on one computer. Web addresses such as site.com/home/ are not paths.
+LOCAL_PATH = re.compile(r"(?<![\w.~-])/(?:home|Users)/[\w.-]+/"
+                        r"|\b[A-Za-z]:(?:\\{1,2}|/)Users(?:\\{1,2}|/)[\w.-]+")
+DOC_ENDINGS = (".md", ".rst")
+
+
+def local_paths(file):
+    if file.path.lower().endswith(DOC_ENDINGS):
+        return
+    for number, text in file.added:
+        if LOCAL_PATH.search(text):
+            yield Finding("medium", "Leftovers", file.path, number,
+                          "Path into one person's home folder; it will not exist elsewhere")
+
+
 def skipped_tests(file):
     for endings, pattern in SKIPPED_TESTS:
         if file.path.endswith(endings):
@@ -449,7 +464,8 @@ def each(check):
 
 CHECKS = [
     ("Secrets", "No passwords or keys in the new lines", each(secrets)),
-    ("Leftovers", "No debugging or merge leftovers", each(leftovers)),
+    ("Leftovers", "No debugging or merge leftovers",
+     each(lambda file: [*leftovers(file), *local_paths(file)])),
     ("Syntax", "Changed Python, JSON and TOML files can be read", each(syntax)),
     ("Files", "No risky files added", each(added_files)),
     ("Tests", "Tests stay on and change along with the code", tests),

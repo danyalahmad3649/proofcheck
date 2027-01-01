@@ -285,6 +285,17 @@ class ProofCheckTests(unittest.TestCase):
         _, _, findings = self.results()
         self.assertEqual([f.line for f in findings if "HTML" in f.message], [1, 2])
 
+    def test_home_folder_paths_are_flagged(self):
+        self.write("a.py", 'a = "/home/sam/data.csv"\n'
+                   'b = "/Users/sam/data.csv"\n'
+                   'c = r"C:\\Users\\sam\\data.csv"\n'
+                   'd = "https://example.com/home/news/"\n'
+                   'e = "data/home/file.csv"\n')
+        self.write("notes.md", "Saved in /home/sam/data.csv\n")
+        _, _, findings = self.results()
+        self.assertEqual([(f.path, f.line) for f in findings],
+                         [("a.py", 1), ("a.py", 2), ("a.py", 3)])
+
 
 if __name__ == "__main__":
     unittest.main()

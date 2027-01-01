@@ -21,6 +21,8 @@ Run that from the ProofCheck folder. The exit code is `1` when something serious
 - Passwords, keys, Slack tokens and Google API keys in new lines (the value is never copied into the report)
 - Debugger calls, `console.log` and merge conflict markers
 - `TODO` and `FIXME` notes in new lines
+- Paths into a home folder, such as `/home/name/` or `C:\Users\name` (Markdown and
+  reStructuredText files are allowed)
 - Python, JSON and TOML files that no longer parse (TOML needs Python 3.11+)
 - New Python imports that cannot be found in the project or in the Python running ProofCheck
   (imports guarded by `except ImportError` are allowed)

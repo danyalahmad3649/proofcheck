@@ -21,7 +21,7 @@ Small features, one at a time. Each needs a test and a README line if users can 
 - [x] Flag unpinned new dependencies
 - [x] Flag SQL built with string formatting
 - [x] Flag innerHTML assignments
-- [ ] Flag hard-coded local file paths
+- [x] Flag hard-coded local file paths
 - [ ] Flag localhost URLs
 - [ ] Flag very long functions in Python
 - [ ] Flag unused imports in Python
