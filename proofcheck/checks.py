@@ -85,6 +85,20 @@ def local_paths(file):
                           "Path into one person's home folder; it will not exist elsewhere")
 
 
+LOCALHOST = re.compile(r"\b(?:https?|wss?)://(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])"
+                       r"(?![\w-]|\.\w)", re.IGNORECASE)
+
+
+def localhost_urls(file):
+    # Tests and documents point at this computer on purpose.
+    if file.path.lower().endswith(DOC_ENDINGS) or TEST_PATH.search(file.path):
+        return
+    for number, text in file.added:
+        if not text.lstrip().startswith(("#", "//")) and LOCALHOST.search(text):
+            yield Finding("medium", "Leftovers", file.path, number,
+                          "localhost address only works on your own computer")
+
+
 def skipped_tests(file):
     for endings, pattern in SKIPPED_TESTS:
         if file.path.endswith(endings):
@@ -465,7 +479,7 @@ def each(check):
 CHECKS = [
     ("Secrets", "No passwords or keys in the new lines", each(secrets)),
     ("Leftovers", "No debugging or merge leftovers",
-     each(lambda file: [*leftovers(file), *local_paths(file)])),
+     each(lambda file: [*leftovers(file), *local_paths(file), *localhost_urls(file)])),
     ("Syntax", "Changed Python, JSON and TOML files can be read", each(syntax)),
     ("Files", "No risky files added", each(added_files)),
     ("Tests", "Tests stay on and change along with the code", tests),

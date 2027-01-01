@@ -296,6 +296,16 @@ class ProofCheckTests(unittest.TestCase):
         self.assertEqual([(f.path, f.line) for f in findings],
                          [("a.py", 1), ("a.py", 2), ("a.py", 3)])
 
+    def test_localhost_urls_are_flagged_outside_tests(self):
+        self.write("a.js", 'a = "http://localhost:3000/api";\n'
+                   'b = "ws://127.0.0.1/live";\n'
+                   'c = "https://localhost.example.com";\n'
+                   "// open http://localhost:3000\n")
+        self.write("a.test.js", 'd = "http://localhost:3000";\n')
+        _, _, findings = self.results()
+        self.assertEqual([(f.path, f.line) for f in findings if "localhost" in f.message],
+                         [("a.js", 1), ("a.js", 2)])
+
 
 if __name__ == "__main__":
     unittest.main()
