@@ -29,6 +29,7 @@ Run that from the ProofCheck folder. The exit code is `1` when something serious
 - SQL queries built by formatting or joining strings in new Python lines
 - `shell=True` in new subprocess calls
 - Turned-off TLS certificate checks in new Python, JavaScript, TypeScript and Go lines
+- `innerHTML` and `outerHTML` assignments in web code (clearing with an empty string is fine)
 - `except` blocks that only `pass`, hiding errors
 - Newly skipped or disabled tests in Python, JavaScript and TypeScript
 - Ten or more new lines of Python, JavaScript, TypeScript or Go with no test file changed

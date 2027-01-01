@@ -421,10 +421,25 @@ def formatted_sql(file):
                           "SQL built from text allows injection; pass values as parameters")
 
 
+# Assigning an empty string only clears the element.
+RAW_HTML = re.compile(r"""\.(?:inner|outer)HTML\s*\+?=(?!=)(?!\s*(?:""|''|``)\s*(?:;|$))""")
+HTML_ENDINGS = (".js", ".jsx", ".ts", ".tsx", ".html", ".vue", ".svelte")
+
+
+def raw_html(file):
+    if not file.path.endswith(HTML_ENDINGS):
+        return
+    for number, text in file.added:
+        if not text.lstrip().startswith("//") and RAW_HTML.search(text):
+            yield Finding("medium", "Risky code", file.path, number,
+                          "Setting HTML from text can run scripts; use textContent or clean it")
+
+
 def risky_code(file):
     yield from risky_python(file)
     yield from formatted_sql(file)
     yield from disabled_tls(file)
+    yield from raw_html(file)
 
 
 def each(check):

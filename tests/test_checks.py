@@ -275,6 +275,16 @@ class ProofCheckTests(unittest.TestCase):
         _, _, findings = self.results()
         self.assertEqual([f.line for f in findings if "SQL" in f.message], [1, 2, 3, 4])
 
+    def test_inner_html_assignments_are_flagged(self):
+        self.write("a.js", "a.innerHTML = name;\n"
+                   "b.outerHTML += row;\n"
+                   'c.innerHTML = "";\n'
+                   'if (d.innerHTML === "") {}\n'
+                   "// e.innerHTML = name;\n"
+                   "f.textContent = name;\n")
+        _, _, findings = self.results()
+        self.assertEqual([f.line for f in findings if "HTML" in f.message], [1, 2])
+
 
 if __name__ == "__main__":
     unittest.main()
