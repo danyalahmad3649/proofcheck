@@ -471,6 +471,24 @@ def risky_code(file):
     yield from raw_html(file)
 
 
+LONG_FUNCTION = 50  # lines, counting the def line
+
+
+def long_functions(file):
+    tree = parse_python(file)
+    if tree is None:
+        return
+    added = {number for number, _ in file.added}
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        length = node.end_lineno - node.lineno + 1
+        # An old long function is only mentioned when the change touches it.
+        if length > LONG_FUNCTION and added.intersection(range(node.lineno, node.end_lineno + 1)):
+            yield Finding("medium", "Tidiness", file.path, node.lineno,
+                          f"{node.name}() is {length} lines long; consider splitting it")
+
+
 def each(check):
     """Make a check of one file into a check of the whole change."""
     return lambda files: (finding for file in files for finding in check(file))
@@ -486,6 +504,7 @@ CHECKS = [
     ("Dependencies", "New packages are listed for you to check", each(new_dependencies)),
     ("Imports", "New Python imports can be found", each(missing_imports)),
     ("Risky code", "No risky habits in new code", each(risky_code)),
+    ("Tidiness", "New Python code stays easy to read", each(long_functions)),
 ]
 
 

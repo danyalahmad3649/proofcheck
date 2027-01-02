@@ -306,6 +306,17 @@ class ProofCheckTests(unittest.TestCase):
         self.assertEqual([(f.path, f.line) for f in findings if "localhost" in f.message],
                          [("a.js", 1), ("a.js", 2)])
 
+    def test_long_functions_are_flagged_when_touched(self):
+        body = "".join(f"    x{n} = {n}\n" for n in range(50))
+        old = "def old():\n" + body
+        self.write("test_a.py", old)
+        self.commit()
+        self.write("test_a.py", old + "def fits():\n" + body[:body.index("    x49")]
+                   + "async def long():\n" + body)
+        _, _, findings = self.results()
+        self.assertEqual([(f.line, f.check, f.message) for f in findings],
+                         [(102, "Tidiness", "long() is 51 lines long; consider splitting it")])
+
 
 if __name__ == "__main__":
     unittest.main()
