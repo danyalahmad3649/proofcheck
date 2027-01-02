@@ -337,6 +337,18 @@ class ProofCheckTests(unittest.TestCase):
                           if f.check == "Tidiness"],
                          [("a.py", 3, "osp"), ("a.py", 4, "re"), ("a.py", 7, "List")])
 
+    def test_new_mutable_default_arguments_are_flagged(self):
+        self.write("a.py", "def old(a=[]): pass\n")
+        self.commit()
+        self.write("a.py", "def old(a=[]): pass\n"
+                   "def f(a={}): pass\n"
+                   "async def g(*, b=set()): pass\n"
+                   "h = lambda c=[]: c\n"
+                   "def ok(a=None, b=(), c='x', d=frozenset()): pass\n")
+        _, _, findings = self.results()
+        self.assertEqual([(f.line, f.check) for f in findings],
+                         [(2, "Risky code"), (3, "Risky code"), (4, "Risky code")])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -25,7 +25,7 @@ Small features, one at a time. Each needs a test and a README line if users can 
 - [x] Flag localhost URLs
 - [x] Flag very long functions in Python
 - [x] Flag unused imports in Python
-- [ ] Flag mutable default arguments
+- [x] Flag mutable default arguments
 - [ ] Ignore a line with a proofcheck: ignore comment
 - [ ] Config file to switch checks off
 - [ ] Ignore paths listed in the config

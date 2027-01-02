@@ -464,8 +464,28 @@ def raw_html(file):
                           "Setting HTML from text can run scripts; use textContent or clean it")
 
 
+def mutable_defaults(file):
+    tree = parse_python(file)
+    if tree is None:
+        return
+    added = {number for number, _ in file.added}
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            continue
+        for value in node.args.defaults + node.args.kw_defaults:
+            mutable = isinstance(value, (ast.List, ast.Dict, ast.Set, ast.ListComp,
+                                         ast.DictComp, ast.SetComp))
+            # An empty list() or dict() call is shared between calls in the same way.
+            if isinstance(value, ast.Call) and isinstance(value.func, ast.Name):
+                mutable = value.func.id in ("list", "dict", "set", "bytearray")
+            if mutable and value.lineno in added:
+                yield Finding("medium", "Risky code", file.path, value.lineno,
+                              "Default value is shared between calls; use None and create it inside")
+
+
 def risky_code(file):
     yield from risky_python(file)
+    yield from mutable_defaults(file)
     yield from formatted_sql(file)
     yield from disabled_tls(file)
     yield from raw_html(file)
