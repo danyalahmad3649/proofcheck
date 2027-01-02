@@ -205,7 +205,7 @@ class ProofCheckTests(unittest.TestCase):
         _, _, findings = self.results()
         self.assertEqual([(f.path, f.line, f.message) for f in findings],
                          [("a.py", 3, "10 new lines of code, but no test file changed")])
-        self.write("test_a.py", "import a\n")
+        self.write("test_a.py", "import a\nassert a\n")
         self.assertEqual(self.results()[2], [])
 
     def test_small_change_without_a_test_passes(self):
@@ -249,7 +249,7 @@ class ProofCheckTests(unittest.TestCase):
                    "except ImportError:\n"
                    "    thing = None\n")
         _, _, findings = self.results()
-        self.assertEqual([(f.line, f.check, f.message) for f in findings],
+        self.assertEqual([(f.line, f.check, f.message) for f in findings if f.check == "Imports"],
                          [(3, "Imports", f"Cannot find module {missing}; check the name or install it"),
                           (4, "Imports",
                            f"Cannot find module {missing}_two; check the name or install it")])
@@ -316,6 +316,26 @@ class ProofCheckTests(unittest.TestCase):
         _, _, findings = self.results()
         self.assertEqual([(f.line, f.check, f.message) for f in findings],
                          [(102, "Tidiness", "long() is 51 lines long; consider splitting it")])
+
+    def test_new_unused_imports_are_flagged(self):
+        self.write("a.py", "from __future__ import annotations\n"
+                   "import os\n"
+                   "import os.path as osp\n"
+                   "import json, re\n"
+                   "from pathlib import Path\n"
+                   "from typing import (Any,\n"
+                   "                    List)\n"
+                   "import sys  # noqa\n"
+                   "from abc import ABC as ABC\n"
+                   "from enum import Enum\n"
+                   "__all__ = ['Enum']\n"
+                   'def f(p: "Path") -> Any:\n'
+                   "    return json.dumps(os.sep)\n")
+        self.write("__init__.py", "import os\n")
+        _, _, findings = self.results()
+        self.assertEqual([(f.path, f.line, f.message.split()[0]) for f in findings
+                          if f.check == "Tidiness"],
+                         [("a.py", 3, "osp"), ("a.py", 4, "re"), ("a.py", 7, "List")])
 
 
 if __name__ == "__main__":

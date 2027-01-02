@@ -489,6 +489,56 @@ def long_functions(file):
                           f"{node.name}() is {length} lines long; consider splitting it")
 
 
+def annotation_names(tree):
+    """Return the names used inside quoted type hints such as x: "Path"."""
+    names = set()
+    for node in ast.walk(tree):
+        for hint in (getattr(node, "annotation", None), getattr(node, "returns", None)):
+            for part in ast.walk(hint) if isinstance(hint, ast.AST) else ():
+                if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                    names.update(re.findall(r"\w+", part.value))
+    return names
+
+
+def exported_names(tree):
+    """Return the names listed in __all__."""
+    return {part.value for node in tree.body
+            if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign))
+            and any(getattr(target, "id", None) == "__all__"
+                    for target in getattr(node, "targets", [getattr(node, "target", None)]))
+            for part in ast.walk(node) if isinstance(part, ast.Constant)}
+
+
+def unused_imports(file):
+    # __init__.py imports names so that other files can use them.
+    if file.path.rsplit("/", 1)[-1] == "__init__.py":
+        return
+    tree = parse_python(file)
+    if tree is None:
+        return
+    added = {number for number, _ in file.added}
+    lines = dict(file.added)
+    used = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+    used |= annotation_names(tree) | exported_names(tree)
+    optional = optional_imports(tree)  # often imported only to see if they are there
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.Import, ast.ImportFrom)) or node in optional:
+            continue
+        if isinstance(node, ast.ImportFrom) and node.module == "__future__":
+            continue
+        for alias in node.names:
+            # "import x as x" marks a deliberate re-export.
+            if alias.name == "*" or alias.asname == alias.name:
+                continue
+            name = alias.asname or alias.name.split(".")[0]
+            if name in used or not {node.lineno, alias.lineno} & added:
+                continue
+            if any("# noqa" in lines.get(number, "") for number in (node.lineno, alias.lineno)):
+                continue
+            yield Finding("medium", "Tidiness", file.path, alias.lineno,
+                          f"{name} is imported but never used")
+
+
 def each(check):
     """Make a check of one file into a check of the whole change."""
     return lambda files: (finding for file in files for finding in check(file))
@@ -504,7 +554,7 @@ CHECKS = [
     ("Dependencies", "New packages are listed for you to check", each(new_dependencies)),
     ("Imports", "New Python imports can be found", each(missing_imports)),
     ("Risky code", "No risky habits in new code", each(risky_code)),
-    ("Tidiness", "New Python code stays easy to read", each(long_functions)),
+    ("Tidiness", "New Python code stays easy to read", each(lambda file: [*long_functions(file), *unused_imports(file)])),
 ]
 
 

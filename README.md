@@ -28,6 +28,7 @@ Run that from the ProofCheck folder. The exit code is `1` when something serious
 - New Python imports that cannot be found in the project or in the Python running ProofCheck
   (imports guarded by `except ImportError` are allowed)
 - Python functions longer than 50 lines, when the change touches them
+- New Python imports that are never used (`__init__.py` and lines marked `# noqa` are allowed)
 - Bare `except:` in new Python lines
 - `eval()` and `exec()` calls in new Python lines
 - SQL queries built by formatting or joining strings in new Python lines
